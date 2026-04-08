@@ -1,15 +1,9 @@
-# Video Tracking Web Application
-- Goal is to track videos based on faces 
+# Face Tracking Web Application
+- Goal is to track faces 
 
 ## Usage
-### DB Pre-requisites
-- Verify following exists:
-    - `.env` with PASSWORD
-- run `restore.sh`
-
 ### View GUI
 - Execute `./run_gui.sh`
-
 
 #### GUI Features
 - Link related faces
@@ -24,39 +18,20 @@
 
 ### Shutdown GUI and clean-up
 - `Ctrl-C` to stop the GUI
-- Backup with `backup.sh`
-- Cleanup with `cleanup.sh`
 
 ### Miscellaneous 
-#### Process faces in images and import to DB (via notebook)
-##### Pre-requisites
-- Refer to [DB pre-requisites](#db-pre-requisites)
-- Verify following exists
-    - folder `Images` 
-        - with one of more sub-folder `<video file basename>`
-            - one or more png image files
-
-##### Notebook usage
-- use notebook `process_image_files.ipynb
-
 
 #### Scripts
-- `backup.sh`
-    - backs up the DB and the Images folder
-- `clean_db.sh`
-    - removes the DB and the Images folder
-- `restore.sh`
-    - restores the DB from zip file after cleanup
-- `decrypt_script`
-    - used by the deprecated notebook to decrypt the videos using .env file
+- `run_gui.sh`
+    - starts up the app
 
 
 ## Testing
 ### Testing Pre-Req
 - set to virtual env, install pytest pre-req
 ```bash
-pyenv activate deeplearn
-pip install pytest pytest-flask pytest-cov
+source .venv/bin/activate
+uv add pytest pytest-flask pytest-cov
 ```
 
 ### Execute Tests
@@ -79,7 +54,7 @@ pytest --cov=app -cov=db_util --cov=face_util --cov-report=html test_app.py
 
 ## Architecture and Design
 ### Virtual Environment
-- activate with `pyenv activate deeplearn`
+- activate with `source .venv/bin/activate`
 
 ### Code
 - uses Flask with 
@@ -95,16 +70,8 @@ pytest --cov=app -cov=db_util --cov=face_util --cov-report=html test_app.py
 - stores unique faces as embedding
 - use distances with tolerance of < 0.4 for matching
 
-## Deprecated
-- notebook `Deprecated/process_encrypted_files.ipynb`
-    - still working but not effective
-        - scans video frames of first min or so to recognize faces
-- notebook `Deprecated/face_recognition.ipynb`
-    - original notebook to recognize faces from video frames
-
 ## To-Do
-- On GUI, upload image, upon confirming match, should add as sample image
-- On GUI, view sample image, able to disassociate to face_id and re-associate to another face_id
+- TBD
 
 ## References
 - [face_recognition github](https://github.com/ageitgey/face_recognition)
