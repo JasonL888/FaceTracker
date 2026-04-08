@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Analysis | Results</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Face Analysis Dashboard</h1>
+            <p style="color: var(--text-dim)">System status: <span style="color: var(--success)">● Operational</span>
+            </p>
+        </div>
+
+        <form action="/confirm_upload" method="POST">
+            <input type="hidden" name="temp_img" value="{{ temp_img }}">
+            <input type="hidden" name="encoding" value="{{ encoding }}">
+
+            <div class="dashboard-grid">
+                <div class="panel">
+                    <h3>Source Image</h3>
+                    <img src="{{ url_for('custom_static', filename=temp_img) }}" class="upload-preview">
+                    <p style="font-size: 0.8rem; color: var(--text-dim);">Processed at: {{ timestamp }}</p>
+                </div>
+
+                <div class="panel">
+                    {% if results %}
+                    <h2>Potential Matches Found</h2>
+                    {% for face in results %}
+                    <label class="match-card" for="f{{ face.id }}">
+                        <div class="match-header-row">
+                            <input type="radio" name="selected_face_id" value="{{ face.id }}" id="f{{ face.id }}">
+
+                            <div class="stats-row">
+                                <div class="stat-item">
+                                    <span>IDENTITY ID</span>
+                                    <strong>#{{ face.id }}</strong>
+                                </div>
+                                <div class="stat-item">
+                                    <span>MATCH CONFIDENCE</span>
+                                    <strong>{{ ((1 - face.distance) * 100) | round(1) }}%</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="samples-grid">
+                            {% for img in face.images %}
+                            <img src="{{ url_for('custom_static', filename=img.split('/')[-1]) }}" class="sample-img">
+                            {% endfor %}
+                        </div>
+                    </label>
+                    {% endfor %}
+
+                    <div class="action-bar" style="margin-bottom: 2rem;">
+                        <input type="text" name="video_name_update" placeholder="Video Source for Update">
+                        <button type="submit" name="action" value="update_existing" class="btn-success">Update Selected
+                            Record</button>
+                    </div>
+
+                    <hr style="border: 0; border-top: 1px solid var(--border); margin: 2rem 0;">
+                    {% endif %}
+
+                    <div class="match-card" style="text-align: center; padding: 2rem; border-style: dashed;">
+                        <h3>Initialize New Identity</h3>
+                        <p style="color: var(--text-dim)">Create a unique profile if no matches above are correct.</p>
+                        <div style="display: flex; flex-direction: column; gap: 1rem; align-items: center;">
+                            <input type="text" name="video_name_new" placeholder="Assigned Video Source (e.g. CCTV_01)"
+                                style="width: 80%;">
+                            <button type="submit" name="action" value="add_new" class="btn-primary">Initialize New
+                                Profile</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top: 2rem; text-align: center;">
+                <a href="{{ url_for('discard_upload', temp_img=temp_img) }}" class="btn-ghost">
+                    Discard Analysis & Return
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        // Visual feedback for selection
+        const cards = document.querySelectorAll('.match-card');
+        cards.forEach(card => {
+            card.addEventListener('click', () => {
+                cards.forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+            });
+        });
+    </script>
+</body>
+
+</html>

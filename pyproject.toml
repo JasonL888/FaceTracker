@@ -1,0 +1,18 @@
+[project]
+name = "face-tracker"
+version = "0.1.0"
+requires-python = "~=3.11.0"
+dependencies = [
+    "flask",
+    "face-recognition",
+    "numpy",
+    "opencv-python",
+    "setuptools<72",
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+]

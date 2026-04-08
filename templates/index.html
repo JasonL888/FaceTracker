@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition | Command Center</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='lightbox.css') }}">
+    <script src="{{ url_for('static', filename='lightbox.js') }}"></script>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>IDENTITY COMMAND CENTER</h1>
+            <div style="text-align: right">
+                <div style="font-size: 0.8rem; color: var(--text-dim)">SYSTEM UPTIME</div>
+                <div style="font-family: monospace; color: var(--success)">04:22:15:09</div>
+            </div>
+        </div>
+
+        <section class="intake-section">
+            <div class="intake-label">
+                <h2>IMAGE INTAKE</h2>
+                <p>Upload source for analysis</p>
+            </div>
+            <form action="/upload_search" method="post" enctype="multipart/form-data" class="upload-form">
+                <input type="file" name="file" accept="image/*" required>
+                <button type="submit" class="btn btn-upload">RUN ANALYSIS</button>
+            </form>
+        </section>
+
+        <form action="/link_faces" method="POST">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 style="font-size: 1.1rem; margin: 0;">KNOWN IDENTITIES</h2>
+                <button type="submit" class="btn btn-upload" style="background: var(--success); color: white;">LINK
+                    SELECTED IDENTITIES</button>
+            </div>
+
+            <div class="identity-grid">
+                {% for face in faces %}
+                <div class="identity-card">
+                    <div class="card-header">
+                        <div>
+                            <input type="checkbox" name="face_ids" value="{{ face.id }}" class="link-check">
+                            <span style="margin-left: 10px;">Face Identity</span>
+                        </div>
+
+                        <div class="header-badges">
+                            <span class="id-badge">ID-{{ face.id }}</span>
+                            {% if face.canonical_id and face.canonical_id != 0 %}
+                            <span class="canonical-badge">LINKED TO: ID-{{ face.canonical_id }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="sample-strip">
+                        {% if face.images %}
+                        {% for img in face.images %}
+                        <img src="{{ url_for('custom_static', filename=img.split('/')[-1]) }}"
+                            class="strip-img lightbox-trigger" style="cursor: pointer;" data-face-id="{{ face.id }}"
+                            data-images='{{ face.images|tojson }}' data-index="{{ loop.index0 }}">
+                        {% endfor %}
+                        {% endif %}
+
+                        {# Fill remaining slots to maintain the 5-column layout #}
+                        {% set count = face.images|length if face.images else 0 %}
+                        {% for i in range(5 - count) %}
+                        <div class="empty-slot"></div>
+                        {% endfor %}
+                    </div>
+
+
+
+                    <div class="card-content">
+                        <div
+                            style="font-size: 0.7rem; color: var(--accent-color); margin-bottom: 5px; font-weight: bold;">
+                            VIDEO SOURCES</div>
+                        <div class="source-list">
+                            {% if face.videos %}
+                            {{ face.videos|join('<br>')|safe }}
+                            {% else %}
+                            No sources recorded
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="card-footer">
+                        <button type="button" class="btn btn-upload btn-edit-sources" style="flex: 1;"
+                            data-face-id="{{ face.id }}"
+                            data-videos='{{ face.videos|tojson|safe }}'>
+                            EDIT SOURCES
+                        </button>
+                        <a href="{{ url_for('delete_face', face_id=face.id) }}" class="btn btn-danger"
+                            onclick="return confirm('Archive this identity and all associated biometric data?')">
+                            ARCHIVE
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </form>
+    </div>
+
+    <div id="lightbox" class="lightbox">
+        <span class="close-btn">&times;</span>
+
+        <button type="button" class="nav-btn prev-btn" id="prev-btn">&#10094;</button>
+        <button type="button" class="nav-btn next-btn" id="next-btn">&#10095;</button>
+
+        <div class="lightbox-content">
+            <img id="lightbox-img" src="" alt="Enlarged Face">
+            <div class="lightbox-caption" id="caption-id"></div>
+            <button type="button" id="lightbox-delete-btn" class="lightbox-delete-btn">DELETE IMAGE</button>
+        </div>
+    </div>
+
+    <!-- Video Sources Management Modal -->
+    <div id="video-modal" class="video-modal" style="display: none;">
+        <div class="video-modal-content">
+            <div class="video-modal-header">
+                <h3>MANAGE VIDEO SOURCES</h3>
+                <span class="video-modal-close" onclick="closeVideoModal()">&times;</span>
+            </div>
+
+            <!-- Add New Video Source -->
+            <div class="video-modal-section">
+                <h4>ADD NEW SOURCE</h4>
+                <form action="/manage_video_sources" method="POST" class="video-form">
+                    <input type="hidden" name="face_id" id="modal-face-id">
+                    <input type="hidden" name="action" value="add">
+                    <input type="text" name="video_name_add" placeholder="Video filename" required>
+                    <button type="submit" class="btn btn-upload">ADD</button>
+                </form>
+            </div>
+
+            <!-- Existing Video Sources -->
+            <div class="video-modal-section">
+                <h4>EXISTING SOURCES</h4>
+                <div id="video-list" class="video-list">
+                    <!-- Dynamic content -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentFaceId = null;
+        let currentVideos = [];
+
+        // Initialize video modal handlers
+        document.addEventListener('DOMContentLoaded', function() {
+            // Edit sources buttons
+            document.querySelectorAll('.btn-edit-sources').forEach(button => {
+                button.addEventListener('click', function() {
+                    const faceId = parseInt(this.getAttribute('data-face-id'));
+                    const videosAttr = this.getAttribute('data-videos');
+                    console.log('videos attribute:', videosAttr);
+                    try {
+                        const videos = JSON.parse(videosAttr);
+                        openVideoModal(faceId, videos);
+                    } catch (e) {
+                        console.error('Error parsing videos JSON:', e, 'Attribute value:', videosAttr);
+                    }
+                });
+            });
+        });
+
+        function openVideoModal(faceId, videos) {
+            currentFaceId = faceId;
+            currentVideos = videos || [];
+            document.getElementById('modal-face-id').value = faceId;
+            renderVideoList();
+            const modal = document.getElementById('video-modal');
+            modal.style.display = 'flex';
+            console.log('Modal opened for face:', faceId, 'videos:', videos);
+        }
+
+        function closeVideoModal() {
+            const modal = document.getElementById('video-modal');
+            modal.style.display = 'none';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderVideoList() {
+            const listContainer = document.getElementById('video-list');
+            listContainer.innerHTML = '';
+
+            if (currentVideos.length === 0) {
+                listContainer.innerHTML = '<div style="color: var(--text-dim); font-style: italic;">No sources recorded</div>';
+                return;
+            }
+
+            currentVideos.forEach(video => {
+                const item = document.createElement('div');
+                item.className = 'video-item';
+                const escapedVideo = escapeHtml(video);
+                item.innerHTML = `
+                    <form action="/manage_video_sources" method="POST" class="video-item-form">
+                        <input type="hidden" name="face_id" value="${currentFaceId}">
+                        <input type="hidden" name="action" value="update">
+                        <input type="hidden" name="video_name_old" value="${escapedVideo}">
+                        <input type="text" name="video_name_new" value="${escapedVideo}" required>
+                        <button type="submit" class="btn btn-small btn-save">SAVE</button>
+                        <button type="button" class="btn btn-small btn-delete"
+                            onclick="deleteVideoSource(\`${escapedVideo.replace(/`/g, '\\`')}\`)">DELETE</button>
+                    </form>
+                `;
+                listContainer.appendChild(item);
+            });
+        }
+
+        function deleteSampleImage(faceId, imagePath) {
+            if (!confirm('Delete this sample image?')) return;
+            const form = document.createElement('form');
+            form.action = '/delete_sample_image';
+            form.method = 'POST';
+            const faceInput = document.createElement('input');
+            faceInput.type = 'hidden';
+            faceInput.name = 'face_id';
+            faceInput.value = faceId;
+            const pathInput = document.createElement('input');
+            pathInput.type = 'hidden';
+            pathInput.name = 'image_path';
+            pathInput.value = imagePath;
+            form.appendChild(faceInput);
+            form.appendChild(pathInput);
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        function deleteVideoSource(videoName) {
+            const form = document.createElement('form');
+            form.action = '/manage_video_sources';
+            form.method = 'POST';
+            const escapedVideo = escapeHtml(videoName);
+            form.innerHTML = `
+                <input type="hidden" name="face_id" value="${currentFaceId}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="video_name_delete" value="${escapedVideo}">
+            `;
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('video-modal');
+            if (event.target == modal) {
+                closeVideoModal();
+            }
+        }
+    </script>
+</body>
+
+</html>
