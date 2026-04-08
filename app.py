@@ -17,6 +17,10 @@ from face_util import TOLERANCE
 
 app = Flask(__name__)
 
+# Ensure the database exists before the first request when using `flask run`
+db_util.init_db()
+db_util.cleanup_temp_files()
+
 
 @app.route("/")
 def index():
